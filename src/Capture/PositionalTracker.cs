@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using Lumina.Excel.Sheets;
 
 namespace HitSpark.Capture;
 
@@ -20,7 +21,9 @@ public enum PositionalSide : byte
 /// The game never says so: there is no flag for it in the combat text. Instead, when the server's
 /// result for one of your positional actions arrives (<c>ActionEffectHandler.Receive</c>, a little
 /// before its damage number), HitSpark looks at where you stand relative to the way the target
-/// faces, the same four 90° quadrants the game uses. True North always counts as landed.
+/// faces, the same four 90° quadrants the game uses. True North always counts as landed, and so
+/// does any omnidirectional enemy (one with no facing arrow on its target ring), since the game
+/// grants the bonus from every side.
 /// If the hook is unavailable, the check is made when the damage number arrives instead.
 /// </summary>
 public sealed unsafe class PositionalTracker : IDisposable
@@ -184,7 +187,7 @@ public sealed unsafe class PositionalTracker : IDisposable
     /// <summary>The game's quadrants: rear is the 90° behind the target, flanks the 90° on each side.</summary>
     private static bool Judge(GameObject* self, GameObject* target, PositionalSide side)
     {
-        if (HasTrueNorth(self)) return true;
+        if (HasTrueNorth(self) || IsOmnidirectional(target)) return true;
 
         var dx = self->Position.X - target->Position.X;
         var dz = self->Position.Z - target->Position.Z;
@@ -215,6 +218,22 @@ public sealed unsafe class PositionalTracker : IDisposable
         }
 
         return false;
+    }
+
+    /// <summary>An enemy with no facing arrow on its target ring. Lumina caches the sheet, so this is cheap.</summary>
+    private static bool IsOmnidirectional(GameObject* target)
+    {
+        if (target->ObjectKind != ObjectKind.BattleNpc) return false;
+
+        try
+        {
+            return Plugin.DataManager.GetExcelSheet<BNpcBase>().TryGetRow(target->BaseId, out var row) && row.IsOmnidirectional;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "BNpcBase {Id} lookup failed", target->BaseId);
+            return false;
+        }
     }
 
     private static GameObject* FindObject(uint entityId)

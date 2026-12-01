@@ -28,6 +28,12 @@ public static class Changelog
 {
     public static readonly Release[] Releases =
     [
+        new("0.6.2", "Omnidirectional enemies",
+        [
+            new(NoteKind.Fixed, "Positionals on enemies that can be hit from any side (no arrow on their target ring, like many "
+                                + "Bozja mobs and bosses at the edge of their arena) showed \"missed\" even though the game gave you "
+                                + "the bonus. They now always count as landed, just like with True North."),
+        ]),
         new("0.6.1", "The right EXP",
         [
             new(NoteKind.Fixed, "Experience showed a small, wrong number (like \"29 EXP\") instead of the EXP you actually gained."),

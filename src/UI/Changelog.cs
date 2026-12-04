@@ -28,6 +28,10 @@ public static class Changelog
 {
     public static readonly Release[] Releases =
     [
+        new("0.6.3", "The right Phantom EXP",
+        [
+            new(NoteKind.Fixed, "Phantom EXP in the Occult Crescent showed a small, wrong number instead of the EXP your phantom job actually gained."),
+        ]),
         new("0.6.2", "Omnidirectional enemies",
         [
             new(NoteKind.Fixed, "Positionals on enemies that can be hit from any side (no arrow on their target ring, like many "

@@ -255,8 +255,11 @@ public sealed unsafe class EventPipeline : IDisposable
         var actionId = entry->ActionId;
 
         // EXP arrives as (class/job, amount, bonus %): showing the first value gave "29 EXP" (Rogue's id).
+        // Phantom EXP in the Occult Crescent does the same with the phantom job's id first.
         // A companion's EXP has no job, so its amount is still in the second value.
-        if (category == Category.Experience && (kind == FlyTextKind.Exp || value1 == 0) && entry->Value2 != 0)
+        if (category == Category.Experience
+            && (kind is FlyTextKind.Exp or FlyTextKind.PhantomExp || value1 == 0)
+            && entry->Value2 != 0)
             value1 = entry->Value2;
 
         switch (category)

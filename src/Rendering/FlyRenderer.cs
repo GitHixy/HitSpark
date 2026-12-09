@@ -761,8 +761,15 @@ public sealed unsafe class FlyRenderer
         var beside = hasCaption && s.CaptionPosition is CaptionPosition.Left or CaptionPosition.Right;
         var captionSpan = beside ? nameWidth + size * 0.2f : 0f;
 
+        // The row's anchor point is its centre, or one of its edges when the style aligns left or right,
+        // so a scrolling column can line its numbers up on one side.
         var total = width + iconWidth + gap + captionSpan;
-        var rowLeft = center.X - total * 0.5f;
+        var rowLeft = s.Align switch
+        {
+            TextAlign.Left => center.X,
+            TextAlign.Right => center.X - total,
+            _ => center.X - total * 0.5f,
+        };
         var left = s.CaptionPosition == CaptionPosition.Left ? rowLeft + captionSpan : rowLeft;
         var textX = s.Icon == IconMode.Left ? left + iconWidth + gap : left;
         var origin = new Vector2(textX, center.Y - size * 0.5f);
@@ -816,12 +823,19 @@ public sealed unsafe class FlyRenderer
 
         if (hasCaption)
         {
+            // Above or below, the caption follows the row's alignment.
+            var stackedX = s.Align switch
+            {
+                TextAlign.Left => rowLeft,
+                TextAlign.Right => rowLeft + total - nameWidth,
+                _ => center.X - nameWidth * 0.5f,
+            };
             var nameOrigin = s.CaptionPosition switch
             {
-                CaptionPosition.Above => new Vector2(center.X - nameWidth * 0.5f, center.Y - size * 0.4f - nameSize * 0.9f),
+                CaptionPosition.Above => new Vector2(stackedX, center.Y - size * 0.4f - nameSize * 0.9f),
                 CaptionPosition.Left => new Vector2(rowLeft, center.Y - nameSize * 0.5f),
                 CaptionPosition.Right => new Vector2(rowLeft + total - nameWidth, center.Y - nameSize * 0.5f),
-                _ => new Vector2(center.X - nameWidth * 0.5f, center.Y + size * 0.42f),
+                _ => new Vector2(stackedX, center.Y + size * 0.42f),
             };
             var nameAlpha = alpha * 0.92f;
 
@@ -867,8 +881,9 @@ public sealed unsafe class FlyRenderer
         }
         else
         {
-            min = center - new Vector2(size * 4f, size * 1.5f);
-            max = center + new Vector2(size * 4f, size * 2f);
+            // Aligned text runs entirely to one side of its anchor, so the guess reaches twice as far there.
+            min = center - new Vector2(inst.Style.Align == TextAlign.Right ? size * 8f : size * 4f, size * 1.5f);
+            max = center + new Vector2(inst.Style.Align == TextAlign.Left ? size * 8f : size * 4f, size * 2f);
         }
 
         var rects = ctx.Occluders!;

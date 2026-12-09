@@ -142,7 +142,8 @@ Configuration (IPluginConfiguration, Version-ed)
  ├─ UserPresets : List<Preset>               ← built-ins live in code, copied on "Duplicate"
  ├─ Global: MaxLiveNumbers, ReducedMotion(auto/on/off), HideInCombat=false,
  │          Scale, Opacity, NativeMode, DiagnosticsVerbose
- └─ (stretch) PresetRules: job / content type → preset id
+ ├─ ContentPresetsEnabled, ContentPresets : ContentKind → preset id
+ │     (missing = ActivePresetId, the default; see §3.1)
 
 Preset
  ├─ Id (Guid), Name, Author, BasedOn, SchemaVersion
@@ -171,6 +172,25 @@ dictionaries or strings. Recompiled only when the preset changes.
 **Share string**: `HS1:` + base64url(Deflate(UTF-8 JSON of the Preset)). `HS1` is the format
 version; the JSON has its own `SchemaVersion` for migrations. Import validates ranges and
 clamps every numeric field, so a hostile string can at worst produce an ugly preset.
+
+### 3.1 Presets per content
+
+`ContentDetector` polls, once per frame, `GameMain.CurrentTerritoryIntendedUseId` (the territory's
+`TerritoryIntendedUse`, ClientStructs) and `IClientState.IsPvPExcludingDen`, and folds them into a
+`ContentKind`: Dungeon (incl. variant/criterion), Trial, Raid (Raid1/Raid2, alliance, chaotic),
+DeepDungeon, FieldOperation (Eureka, Bozja, Delubrum, Occult Crescent), PvP, OtherDuty (any other use
+while `BoundByDuty*` is set) or Overworld. When it changes, `PresetService` resolves the active preset
+again: the content's own preset if one is set, else the default, and recompiles. Live instances keep
+their compiled style, so a switch never cuts a number short. "Use" in the library replaces whichever
+of the two is showing, so it always changes what you see.
+
+### 3.2 Status effects on you and on others
+
+Buff/Debuff gained and fading kinds are split by `TargetRelation`: on the local player
+(`StatusGained`, `StatusLost`, `DebuffGained`, `DebuffLost`) or on anyone else (the `…Others`
+categories: debuffs you put on enemies, buffs on party members). A buff you give yourself is on you.
+The `…Others` categories are split from the old ones (`CategoryInfo.SplitFrom`), so saved presets start
+with an identical copy.
 
 ## 4. Animation
 

@@ -25,6 +25,7 @@ public sealed class CompiledStyle
     public float Opacity;
     public TextCase Case;
     public CaptionPosition CaptionPosition;
+    public TextAlign Align;
     public bool Gradient;
     public Vector4 GradientColor;
     public float OutlineWidth;
@@ -109,6 +110,7 @@ public sealed class CompiledStyle
             Opacity = Math.Clamp(t.Opacity, 0f, 1f),
             Case = t.Case,
             CaptionPosition = t.CaptionPosition,
+            Align = t.Align,
             Gradient = t.Gradient,
             GradientColor = ColorAssist.Apply(t.GradientColor),
             OutlineWidth = Math.Clamp(t.OutlineWidth, 0f, 6f),

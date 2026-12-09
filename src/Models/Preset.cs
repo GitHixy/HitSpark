@@ -112,6 +112,16 @@ public enum CaptionPosition
     Right,
 }
 
+/// <summary>Which part of the text sits on its anchor point.</summary>
+public enum TextAlign
+{
+    Center,
+    /// <summary>The left edge: text grows to the right, so a column lines up on the left.</summary>
+    Left,
+    /// <summary>The right edge: text grows to the left, so a column lines up on the right.</summary>
+    Right,
+}
+
 public enum TintMode
 {
     /// <summary>Always the style's own colour.</summary>
@@ -164,6 +174,8 @@ public sealed class TextStyle
     public FontId? CaptionFont { get; set; }
     /// <summary>Where the caption (label or name) sits relative to the number.</summary>
     public CaptionPosition CaptionPosition { get; set; } = CaptionPosition.Below;
+    /// <summary>Which edge of the text (with its icon and caption) sits on the anchor point.</summary>
+    public TextAlign Align { get; set; } = TextAlign.Center;
     public IconMode Icon { get; set; } = IconMode.None;
     public float IconScale { get; set; } = 0.85f;
 

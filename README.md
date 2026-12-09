@@ -29,7 +29,7 @@ HitSpark takes over the text the game would draw and draws it itself. Each kind 
 | **Healing** | Heals, heals over time, critical heals, heals received |
 | **Damage taken** | Damage taken, critical damage taken, blocked, parried |
 | **Avoidance** | Misses, evades, immune / resisted / reflected |
-| **Status effects** | Buffs and debuffs gained and lost, resisted or no effect |
+| **Status effects** | Buffs and debuffs gained and lost, separately for you and for everyone else (like the debuffs you put on enemies); resisted or no effect |
 | **Everything else** | MP, TP, GP and CP; experience; crafting progress and quality; looted items; interrupted |
 
 Numbers sit above whoever they happened to: the enemy you hit, the party member you healed, or you. What happens to you can instead scroll up a column beside your character, the way classic scrolling combat text does.
@@ -88,12 +88,16 @@ While HitSpark draws your damage numbers, MultiHit can't see them, so once your 
 
 Duplicate any preset and change everything, category by category, while a live preview plays inside the settings window:
 
-- **Text** — font, size, spacing, colour or damage-type tint, gradient, outline, shadow, digit grouping, 12.3K-style abbreviations, prefix, suffix, a fixed caption, the action or status name (in the number's font or one of its own), and its icon.
+- **Text** — font, size, spacing, colour or damage-type tint, gradient, outline, shadow, digit grouping, 12.3K-style abbreviations, prefix, suffix, a fixed caption, the action or status name (in the number's font or one of its own), its icon, and left, centred or right alignment (handy for scrolling columns).
 - **Motion** — where it anchors, the path and its easing, duration, distance, spread, pop, fades, tilt and stepped motion.
 - **Impact** — punch, shake, flash, sparks and ghost trail.
 - **Behaviour** — who it shows for (you, your party, others) and whether hits merge.
 
 Copy a style and paste it onto one category or a whole group to build a preset quickly.
+
+### A preset for each kind of content
+
+Turn on **Switch by content** (**Settings → Presets → By content**) to pick a different preset for dungeons, trials, raids, deep dungeons, field operations (Eureka, Bozja, the Occult Crescent), PvP, other duties and the overworld. HitSpark switches on its own as you enter and leave them; anything without its own preset uses the one you set for everywhere else.
 
 ### Share presets
 
@@ -140,7 +144,7 @@ Settings are grouped into sections down the left of the window. A status light a
 
 | Section | What's in it |
 | --- | --- |
-| **Presets** | Preview, choose, duplicate, rename, delete, export and import presets |
+| **Presets** | Preview, choose, duplicate, rename, delete, export and import presets, and pick a preset for each kind of content |
 | **Style editor** | Every category of your own presets, with a live preview |
 | **General** | Global size and opacity, reduced motion, other players' numbers, the limit on numbers on screen, native mode, test mode |
 | **Multi-hit** *(beta)* | Import MultiHit action groups and switch groups and actions on or off |

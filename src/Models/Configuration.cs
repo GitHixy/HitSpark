@@ -35,6 +35,11 @@ public class Configuration
     public string ActivePresetId { get; set; } = "builtin.heroic";
     public List<Preset> UserPresets { get; set; } = new();
 
+    /// <summary>Switch to the preset set for the content you're in, instead of always <see cref="ActivePresetId"/>.</summary>
+    public bool ContentPresetsEnabled { get; set; }
+    /// <summary>Preset id per kind of content. A missing kind uses <see cref="ActivePresetId"/>.</summary>
+    public Dictionary<ContentKind, string> ContentPresets { get; set; } = new();
+
     // Global look
     /// <summary>Multiplies every size and distance, on top of the preset.</summary>
     public float GlobalScale { get; set; } = 1f;

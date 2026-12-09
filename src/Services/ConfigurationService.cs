@@ -55,6 +55,7 @@ public class ConfigurationService : IDisposable
                 {
                     config.UserPresets ??= new();
                     config.MultiHitGroups ??= new();
+                    config.ContentPresets ??= new();
                     Plugin.Log.Debug("Configuration loaded from {ConfigPath}", configFilePath);
                     return config;
                 }

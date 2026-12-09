@@ -55,6 +55,12 @@ public enum Category
     AutoAttackCriticalHit,
     AutoAttackDirectHit,
     AutoAttackCriticalDirectHit,
+    // Statuses on someone other than you (debuffs you put on enemies, buffs on party members).
+    // The four status categories above them now only cover statuses on you.
+    StatusGainedOthers,
+    StatusLostOthers,
+    DebuffGainedOthers,
+    DebuffLostOthers,
 }
 
 /// <summary>Groups used to lay categories out in the settings.</summary>
@@ -113,7 +119,17 @@ public static class CategoryInfo
         Category.AutoAttackCriticalDirectHit,
         Category.PositionalHit,
         Category.PositionalMiss,
-        .. All.Where(c => Group(c) != CategoryGroup.Outgoing),
+        .. All.Where(c => Group(c) is CategoryGroup.Healing or CategoryGroup.Incoming or CategoryGroup.Avoidance),
+        Category.StatusGained,
+        Category.StatusLost,
+        Category.DebuffGained,
+        Category.DebuffLost,
+        Category.StatusGainedOthers,
+        Category.StatusLostOthers,
+        Category.DebuffGainedOthers,
+        Category.DebuffLostOthers,
+        Category.StatusResisted,
+        .. All.Where(c => Group(c) == CategoryGroup.Misc),
     ];
 
     /// <summary>
@@ -125,6 +141,10 @@ public static class CategoryInfo
         Category.AutoAttackCriticalHit => Category.CriticalHit,
         Category.AutoAttackDirectHit => Category.DirectHit,
         Category.AutoAttackCriticalDirectHit => Category.CriticalDirectHit,
+        Category.StatusGainedOthers => Category.StatusGained,
+        Category.StatusLostOthers => Category.StatusLost,
+        Category.DebuffGainedOthers => Category.DebuffGained,
+        Category.DebuffLostOthers => Category.DebuffLost,
         _ => null,
     };
 
@@ -138,7 +158,8 @@ public static class CategoryInfo
         Category.DamageTaken or Category.CriticalDamageTaken or Category.Blocked or Category.Parried => CategoryGroup.Incoming,
         Category.Miss or Category.Evade or Category.Immune => CategoryGroup.Avoidance,
         Category.StatusGained or Category.StatusLost or Category.DebuffGained or Category.DebuffLost
-            or Category.StatusResisted => CategoryGroup.Status,
+            or Category.StatusResisted or Category.StatusGainedOthers or Category.StatusLostOthers
+            or Category.DebuffGainedOthers or Category.DebuffLostOthers => CategoryGroup.Status,
         _ => CategoryGroup.Misc,
     };
 
@@ -174,10 +195,14 @@ public static class CategoryInfo
         Category.Miss => "Misses",
         Category.Evade => "Evades",
         Category.Immune => "Immune / resisted / reflected",
-        Category.StatusGained => "Buffs gained",
-        Category.StatusLost => "Buffs lost",
-        Category.DebuffGained => "Debuffs gained",
-        Category.DebuffLost => "Debuffs lost",
+        Category.StatusGained => "Buffs gained (you)",
+        Category.StatusLost => "Buffs lost (you)",
+        Category.DebuffGained => "Debuffs gained (you)",
+        Category.DebuffLost => "Debuffs lost (you)",
+        Category.StatusGainedOthers => "Buffs gained (others)",
+        Category.StatusLostOthers => "Buffs lost (others)",
+        Category.DebuffGainedOthers => "Debuffs gained (others)",
+        Category.DebuffLostOthers => "Debuffs lost (others)",
         Category.StatusResisted => "Status resisted / no effect",
         Category.Resource => "MP, TP, GP, CP",
         Category.Experience => "Experience",
@@ -204,5 +229,23 @@ public static class CategoryInfo
     public static bool IsIncoming(Category c)
         => c is Category.HealReceived or Category.DamageTaken or Category.CriticalDamageTaken or Category.Blocked
             or Category.Parried or Category.Evade or Category.Resource or Category.Experience or Category.Crafting
-            or Category.Loot;
+            or Category.Loot or Category.StatusGained or Category.StatusLost or Category.DebuffGained or Category.DebuffLost;
+
+    /// <summary>
+    /// The status category for a status on you (<paramref name="onYou"/>) or on anyone else:
+    /// the debuffs you put on enemies, the buffs you give your party.
+    /// </summary>
+    public static Category StatusFor(Category onYouCategory, bool onYou) => onYou ? onYouCategory : onYouCategory switch
+    {
+        Category.StatusGained => Category.StatusGainedOthers,
+        Category.StatusLost => Category.StatusLostOthers,
+        Category.DebuffGained => Category.DebuffGainedOthers,
+        Category.DebuffLost => Category.DebuffLostOthers,
+        _ => onYouCategory,
+    };
+
+    /// <summary>The categories that carry a status name and icon.</summary>
+    public static bool IsStatusChange(Category c)
+        => c is Category.StatusGained or Category.StatusLost or Category.DebuffGained or Category.DebuffLost
+            or Category.StatusGainedOthers or Category.StatusLostOthers or Category.DebuffGainedOthers or Category.DebuffLostOthers;
 }

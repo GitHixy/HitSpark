@@ -79,14 +79,16 @@ public static class EventClassifier
             case FlyTextKind.HealingCrit:
                 return toYou ? Category.HealReceived : Category.CriticalHeal;
 
+            // Statuses split by who has them: you, or anyone else (the debuffs you put on an
+            // enemy, the buffs you or others give your party). A buff you give yourself is on you.
             case FlyTextKind.Buff:
-                return Category.StatusGained;
+                return CategoryInfo.StatusFor(Category.StatusGained, toYou);
             case FlyTextKind.Debuff:
-                return Category.DebuffGained;
+                return CategoryInfo.StatusFor(Category.DebuffGained, toYou);
             case FlyTextKind.BuffFading:
-                return Category.StatusLost;
+                return CategoryInfo.StatusFor(Category.StatusLost, toYou);
             case FlyTextKind.DebuffFading:
-                return Category.DebuffLost;
+                return CategoryInfo.StatusFor(Category.DebuffLost, toYou);
             case FlyTextKind.DebuffNoEffect:
             case FlyTextKind.DebuffResisted:
             case FlyTextKind.DebuffInvulnerable:

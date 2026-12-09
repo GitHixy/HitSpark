@@ -124,6 +124,7 @@ public static class PresetCodec
             if (style.Text.CaptionFont is { } captionFont && !Enum.IsDefined(captionFont)) style.Text.CaptionFont = null;
             if (!Enum.IsDefined(style.Text.Case)) style.Text.Case = TextCase.AsIs;
             if (!Enum.IsDefined(style.Text.CaptionPosition)) style.Text.CaptionPosition = CaptionPosition.Below;
+            if (!Enum.IsDefined(style.Text.Align)) style.Text.Align = TextAlign.Center;
         }
 
         // Unknown category keys from a newer schema are dropped.

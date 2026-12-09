@@ -272,11 +272,20 @@ public partial class ConfigWindow : Window
             ImGui.TextColored(Theme.TextFaint, $"In use: {Presets.Active.Name}");
         }
 
+        if (Presets.ActiveFromContent)
+        {
+            ImGui.SameLine(0, 8);
+            ImGui.TextColored(Theme.TextFaint, $"(set for {ContentKindInfo.Name(Presets.Content)})");
+        }
+
         ImGui.Dummy(new Vector2(0, 6));
         Theme.SectionHeader("Library", FontAwesomeIcon.LayerGroup);
 
         foreach (var preset in Presets.All.ToList())
             DrawPresetRow(preset);
+
+        ImGui.Dummy(new Vector2(0, 10));
+        DrawContentPresets();
 
         ImGui.Dummy(new Vector2(0, 10));
         Theme.SectionHeader("Share", FontAwesomeIcon.ShareAlt);
@@ -357,6 +366,12 @@ public partial class ConfigWindow : Window
                 Presets.Activate(preset);
                 selectedPresetId = preset.Id;
             }
+
+            if (Presets.ActiveFromContent && ImGui.IsItemHovered())
+            {
+                Theme.Tooltip($"Uses it for {ContentKindInfo.Name(Presets.Content)}, where you are now. " +
+                              $"Everywhere else keeps {Presets.Default.Name}.");
+            }
         }
         else
         {
@@ -399,6 +414,74 @@ public partial class ConfigWindow : Window
         ImGui.PopID();
         ImGui.SetCursorScreenPos(new Vector2(p.X, p.Y + h + 6f));
         ImGui.Dummy(new Vector2(0, 0));
+    }
+
+    /// <summary>A preset per kind of content: dungeons, raids, PvP and so on.</summary>
+    private void DrawContentPresets()
+    {
+        Theme.SectionHeader("By content", FontAwesomeIcon.MapMarkedAlt);
+
+        var enabled = Config.ContentPresetsEnabled;
+        Row("Switch by content");
+        if (Theme.Toggle("##contentPresets", ref enabled))
+            Presets.SetContentPresetsEnabled(enabled);
+
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("Uses a different preset depending on where you are, like a calmer one in raids and a louder one in the overworld. " +
+                         "HitSpark switches on its own when you enter or leave the content.");
+
+        if (!enabled) return;
+
+        var presets = Presets.All.ToList();
+        var fallback = Presets.Default;
+
+        Row("Everywhere else");
+        ImGui.SetNextItemWidth(ControlWidth);
+        using (var combo = ImRaii.Combo("##contentDefault", fallback.Name))
+        {
+            if (combo)
+            {
+                foreach (var preset in presets)
+                {
+                    if (ImGui.Selectable(preset.Name, preset == fallback))
+                        Presets.SetDefault(preset);
+                }
+            }
+        }
+
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("The preset for any content that doesn't have its own below.");
+
+        foreach (var kind in Enum.GetValues<ContentKind>())
+        {
+            var own = Presets.ContentPreset(kind);
+            Row(ContentKindInfo.Name(kind));
+            ImGui.SetNextItemWidth(ControlWidth);
+            using (var combo = ImRaii.Combo($"##content{kind}", own?.Name ?? "Same as everywhere else"))
+            {
+                if (combo)
+                {
+                    if (ImGui.Selectable("Same as everywhere else", own is null))
+                        Presets.SetContentPreset(kind, null);
+
+                    foreach (var preset in presets)
+                    {
+                        if (ImGui.Selectable(preset.Name, preset == own))
+                            Presets.SetContentPreset(kind, preset);
+                    }
+                }
+            }
+
+            ImGui.SameLine(0, 8);
+            Theme.HelpMarker(ContentKindInfo.Description(kind));
+
+            if (kind == Presets.Content)
+            {
+                ImGui.SameLine(0, 10);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(Theme.Gold, "You are here");
+            }
+        }
     }
 
     private static float DrawInlineBadge(ImDrawListPtr dl, Vector2 at, string label, Vector4 color)
@@ -717,6 +800,18 @@ public partial class ConfigWindow : Window
         EnumRow("Icon", t.Icon, v => t.Icon = v, v => v switch { IconMode.Left => "Left of the text", IconMode.Right => "Right of the text", _ => "None" });
         if (t.Icon != IconMode.None)
             FloatRow("Icon size", t.IconScale, v => t.IconScale = v, 0.4f, 2f, "%.2fx");
+
+        Theme.SectionHeader("Alignment");
+        EnumRow("Align", t.Align, v => t.Align = v, v => v switch
+        {
+            TextAlign.Left => "Left edge on the anchor",
+            TextAlign.Right => "Right edge on the anchor",
+            _ => "Centred on the anchor",
+        });
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("Which edge of the text sits on its anchor point; the icon and caption follow. " +
+                         "In a scrolling column, Left lines every number up on its left edge and lets long ones grow to the right, " +
+                         "Right does the opposite (good for the column left of you). Move the anchor point with Offset X in the Motion tab.");
     }
 
     private void DrawMotionTab(MotionStyle m)
@@ -1444,7 +1539,9 @@ public partial class ConfigWindow : Window
         sb.AppendLine($"- HitSpark: {Changelog.CurrentVersion}");
         sb.AppendLine($"- Dalamud: {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}");
         sb.AppendLine($"- Game language: {Plugin.ClientState.ClientLanguage}");
-        sb.AppendLine($"- Preset: {Presets.Active.Name}{(Presets.Active.IsBuiltIn ? " (built-in)" : string.Empty)}");
+        sb.AppendLine($"- Preset: {Presets.Active.Name}{(Presets.Active.IsBuiltIn ? " (built-in)" : string.Empty)}, " +
+                      $"content: {Presets.Content}{(Presets.ActiveFromContent ? " (preset set for it)" : string.Empty)}" +
+                      $"{(Config.ContentPresetsEnabled ? $", by content: {Config.ContentPresets.Count} set" : string.Empty)}");
         sb.AppendLine($"- Hooks: {(pipeline.HooksActive ? "active" : pipeline.HookFailure ?? "inactive")}, tick hook: {(pipeline.TickHookActive ? "active" : "off")}, effect hook: {(pipeline.EffectHookActive ? "active" : "off")}, breaker: {pipeline.TripReason ?? "ok"}, native mode: {Config.NativeMode}");
         sb.AppendLine($"- Events: captured {pipeline.Captured}, replaced {pipeline.Replaced}, hidden {pipeline.Hidden} (too far {pipeline.TooFar}), native {pipeline.LeftNative}, errors {pipeline.Errors}");
         var world = plugin.WorldRenderer;

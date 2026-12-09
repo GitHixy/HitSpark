@@ -28,6 +28,18 @@ public static class Changelog
 {
     public static readonly Release[] Releases =
     [
+        new("0.7.0", "Yours and theirs",
+        [
+            new(NoteKind.Added, "Buffs and debuffs on you and on others now have separate styles: \"Buffs gained (others)\", "
+                                + "\"Debuffs gained (others)\" and their \"lost\" versions cover the debuffs you put on enemies "
+                                + "and the buffs on your party, apart from the ones on you. They start out looking exactly like "
+                                + "before (your presets included) until you change them."),
+            new(NoteKind.Added, "Text alignment (Text tab, Alignment): put the left or right edge of the text on its anchor "
+                                + "instead of the centre, so a scrolling column lines its numbers up on one side."),
+            new(NoteKind.Added, "A preset for each kind of content (Presets, By content): pick different presets for dungeons, "
+                                + "trials, raids, deep dungeons, field operations, PvP, other duties and the overworld. "
+                                + "HitSpark switches on its own as you enter and leave them."),
+        ]),
         new("0.6.3", "The right Phantom EXP",
         [
             new(NoteKind.Fixed, "Phantom EXP in the Occult Crescent showed a small, wrong number instead of the EXP your phantom job actually gained."),

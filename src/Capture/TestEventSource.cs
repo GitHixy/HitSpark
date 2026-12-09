@@ -32,7 +32,7 @@ public sealed class TestEventSource
         new(Category.Miss, 0.35f),
         new(Category.HealReceived, 0.35f),
         new(Category.DamageOverTime, 0.25f),
-        new(Category.DebuffGained, 0.4f),
+        new(Category.DebuffGainedOthers, 0.4f),
         new(Category.Heal, 0.35f),
         new(Category.CriticalHeal, 0.5f),
         new(Category.HealOverTime, 0.3f),
@@ -42,10 +42,12 @@ public sealed class TestEventSource
         new(Category.AutoAttackCriticalHit, 0.4f),
         new(Category.Resource, 0.35f),
         new(Category.StatusLost, 0.45f),
+        new(Category.DebuffGained, 0.4f),
         new(Category.AutoAttackDirectHit, 0.35f),
         new(Category.Ability, 0f),
         new(Category.PositionalMiss, 0.4f),
         new(Category.Experience, 0.6f),
+        new(Category.DebuffLostOthers, 0.4f),
         new(Category.AutoAttackCriticalDirectHit, 0.45f),
     ];
 
@@ -152,12 +154,10 @@ public sealed class TestEventSource
 
         switch (category)
         {
-            case Category.StatusGained:
-            case Category.StatusLost:
-            case Category.DebuffGained:
-            case Category.DebuffLost:
+            case var _ when CategoryInfo.IsStatusChange(category):
             {
-                var pool = category is Category.DebuffGained or Category.DebuffLost ? DebuffStatuses : BuffStatuses;
+                var pool = category is Category.DebuffGained or Category.DebuffLost or Category.DebuffGainedOthers
+                    or Category.DebuffLostOthers ? DebuffStatuses : BuffStatuses;
                 var status = GameSheets.Status(pool[random.Next(pool.Length)]);
                 r.Word = status.Name.Length > 0 ? status.Name : GameSheets.StatusWord;
                 r.IconId = status.Icon;

@@ -264,10 +264,7 @@ public sealed unsafe class EventPipeline : IDisposable
 
         switch (category)
         {
-            case Category.StatusGained:
-            case Category.StatusLost:
-            case Category.DebuffGained:
-            case Category.DebuffLost:
+            case var _ when CategoryInfo.IsStatusChange(category):
             {
                 // Status kinds carry the status id in the first value.
                 var status = GameSheets.Status((uint)value1);

@@ -54,6 +54,18 @@ public struct SpawnRequest
     public uint Color;
     /// <summary>When set, dropped if you used a different action before it was due.</summary>
     public uint InterruptAction;
+    /// <summary>
+    /// Non-zero for the hits of one merged split: they fold into a single number instead of
+    /// spawning their own, and that number holds still until the last of them.
+    /// </summary>
+    public ulong MergeKey;
+    /// <summary>The split's final hit: sets the merged number to its value instead of adding to it.</summary>
+    public bool MergeFinal;
+    /// <summary>Seconds from this hit to the last one of its merged split.</summary>
+    public float MergeHold;
+
+    /// <summary>Fill colour already corrected for colour vision (a positional's colour); wins over <see cref="Color"/>. W is 0 when unused.</summary>
+    public Vector4 FillColor;
 
     /// <summary>Preview-canvas spawns carry fixed screen anchors instead of actors.</summary>
     public bool UseScreenAnchor;

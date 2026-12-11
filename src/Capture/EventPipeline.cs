@@ -31,6 +31,7 @@ public sealed unsafe class EventPipeline : IDisposable
     private readonly PresetService presets;
     private readonly FlyRenderer renderer;
     private readonly MultiHitService multiHit;
+    private readonly SoundService sounds;
     private readonly ScreenLogHooks hooks;
     private readonly PositionalTracker positionals;
     private readonly Queue<DateTime> recentErrors = new();
@@ -52,12 +53,13 @@ public sealed unsafe class EventPipeline : IDisposable
     public bool TickHookActive => hooks.TickHookActive;
     public bool EffectHookActive => positionals.HookActive;
 
-    public EventPipeline(ConfigurationService configService, PresetService presets, FlyRenderer renderer, MultiHitService multiHit)
+    public EventPipeline(ConfigurationService configService, PresetService presets, FlyRenderer renderer, MultiHitService multiHit, SoundService sounds)
     {
         this.configService = configService;
         this.presets = presets;
         this.renderer = renderer;
         this.multiHit = multiHit;
+        this.sounds = sounds;
 
         hooks = new ScreenLogHooks(HandleEntry, OnHookError);
         if (!hooks.Enable())
@@ -125,6 +127,17 @@ public sealed unsafe class EventPipeline : IDisposable
 
         var damageKind = kind is FlyTextKind.Damage or FlyTextKind.DamageCrit or FlyTextKind.DamageDh or FlyTextKind.DamageCritDh;
 
+        // Positionals ride along with your damage, whoever draws the number itself. Resolved
+        // before the number is queued, so the number can carry the positional's colour.
+        var positional = default(PositionalOutcome);
+        if (gameShows && active && byYou && damageKind && actor != null && entry->TargetRelation != ScreenLogRelationKind.LocalPlayer)
+            positional = ResolvePositional(entry->ActionId, actor);
+
+        // Sounds are for your own events only, whoever draws the text. One sound per event: a
+        // positional's own sound wins over the crit or hit it came with, even when its text is hidden.
+        if (!Config.NativeMode && TripReason is null && involvement == Involvement.You)
+            sounds.OnEvent(positional.Resolved && sounds.HasCue(positional.Category) ? positional.Category : category);
+
         string decision;
         bool owned;
         if (!gameShows)
@@ -167,6 +180,8 @@ public sealed unsafe class EventPipeline : IDisposable
 
             request.Involvement = involvement;
             request.SizeScale = Config.ScaleFor(involvement);
+            if (positional.Shown && Config.PositionalDisplay != PositionalDisplay.Text)
+                request.FillColor = presets.Compiled[positional.Category].Color;
 
             // Multi-hit applies to your action damage on others, the same numbers MultiHit splits.
             var splittable = byYou && damageKind && entry->TargetRelation != ScreenLogRelationKind.LocalPlayer;
@@ -177,9 +192,8 @@ public sealed unsafe class EventPipeline : IDisposable
             decision = "replaced";
         }
 
-        // Positionals ride along with your damage, whoever draws the number itself.
-        if (gameShows && active && byYou && damageKind && actor != null && entry->TargetRelation != ScreenLogRelationKind.LocalPlayer)
-            SpawnPositional(entry->ActionId, actor);
+        if (positional.Shown && Config.PositionalDisplay != PositionalDisplay.Color)
+            SpawnPositional(positional, entry->ActionId, actor);
 
         if (Config.LogEvents)
             LogEntry(queue, entry, context, kind, category, involvement, decision, tickSource, tickStatus);
@@ -202,31 +216,40 @@ public sealed unsafe class EventPipeline : IDisposable
         return dx * dx + dy * dy + dz * dz > limit * limit;
     }
 
-    private void SpawnPositional(uint actionId, GameObject* actor)
+    /// <summary>A positional of yours that landed or missed, and whether its style shows it.</summary>
+    private readonly record struct PositionalOutcome(bool Resolved, bool Shown, Category Category, PositionalSide Side, bool Landed);
+
+    private PositionalOutcome ResolvePositional(uint actionId, GameObject* actor)
     {
-        if (!PositionalTracker.IsPositional(actionId, out _)) return;
-        if (!positionals.TryResolve(actionId, actor->EntityId, out var side, out var landed)) return;
+        if (!PositionalTracker.IsPositional(actionId, out _)) return default;
+        if (!positionals.TryResolve(actionId, actor->EntityId, out var side, out var landed)) return default;
 
         var category = landed ? Category.PositionalHit : Category.PositionalMiss;
         var style = presets.Compiled[category];
-        if (style.Mode != CategoryMode.Replace || (style.Show & Involvement.You) == 0) return;
+        var shown = style.Mode == CategoryMode.Replace && (style.Show & Involvement.You) != 0;
 
+        if (Config.LogEvents)
+            Plugin.Log.Debug("[positional] {Action} on {Target}: {Side} {Result}{Off}", actionId, Describe(actor), side,
+                landed ? "landed" : "missed", shown ? "" : " (off in style)");
+
+        return new PositionalOutcome(true, shown, category, side, landed);
+    }
+
+    private void SpawnPositional(in PositionalOutcome outcome, uint actionId, GameObject* actor)
+    {
         var r = new SpawnRequest
         {
-            Category = category,
-            Word = PositionalWord(side, landed),
+            Category = outcome.Category,
+            Word = PositionalWord(outcome.Side, outcome.Landed),
             ActorEntityId = actor->EntityId,
             ActorIndex = actor->ObjectIndex,
             Involvement = Involvement.You,
             SizeScale = 1f,
             Separate = true,
         };
-        r.AggregateTargetKey = ((ulong)category << 56) ^ actor->EntityId;
+        r.AggregateTargetKey = ((ulong)outcome.Category << 56) ^ actor->EntityId;
         r.AggregateActionKey = r.AggregateTargetKey ^ ((ulong)actionId << 24);
         renderer.Enqueue(r);
-
-        if (Config.LogEvents)
-            Plugin.Log.Debug("[positional] {Action} on {Target}: {Side} {Result}", actionId, Describe(actor), side, landed ? "landed" : "missed");
     }
 
     public static string PositionalWord(PositionalSide side, bool landed) => (side, landed) switch

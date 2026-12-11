@@ -51,7 +51,8 @@ public partial class ConfigWindow
         ImGui.TextColored(Theme.TextMuted,
             "Splits one damage number into several hits that land with the animation, for actions " +
             "(often modded) that strike more than once. It uses the action groups of the MultiHit plugin, " +
-            "so groups shared for it import as they are. Only damage from your own actions is split.");
+            "so groups shared for it import as they are. Only damage from your own actions is split. " +
+            "Turn on Merge for an action to have its hits add up into one number in one place.");
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 4));
 
@@ -65,6 +66,18 @@ public partial class ConfigWindow
 
         ImGui.SameLine(0, 8);
         Theme.HelpMarker("Turn off to show every damage number whole again, without losing your groups.");
+
+        var uniform = Config.MultiHitUniformColor;
+        Row("Uniform colour");
+        if (Theme.Toggle("##multiHitUniform", ref uniform))
+        {
+            Config.MultiHitUniformColor = uniform;
+            ConfigService.Save();
+        }
+
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("Ignore the colours set for each hit in the groups: every hit and the total keep the colour of " +
+                         "their style (by damage type or a fixed colour, as set in the style editor).");
 
         if (MultiHit.MultiHitLoaded)
         {
@@ -168,7 +181,7 @@ public partial class ConfigWindow
 
         if (!open) return;
 
-        using (var table = ImRaii.Table("##actions", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX))
+        using (var table = ImRaii.Table("##actions", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX))
         {
             if (table)
             {
@@ -176,6 +189,7 @@ public partial class ConfigWindow
                 ImGui.TableSetupColumn("Action", ImGuiTableColumnFlags.WidthStretch, 2f);
                 ImGui.TableSetupColumn("Hits", ImGuiTableColumnFlags.WidthStretch, 1.4f);
                 ImGui.TableSetupColumn("Total", ImGuiTableColumnFlags.WidthFixed, 52f);
+                ImGui.TableSetupColumn("Merge", ImGuiTableColumnFlags.WidthFixed, 56f);
                 ImGui.TableSetupColumn("Interrupt", ImGuiTableColumnFlags.WidthFixed, 70f);
                 ImGui.TableHeadersRow();
 
@@ -236,6 +250,18 @@ public partial class ConfigWindow
         ImGui.TableNextColumn();
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Theme.TextMuted, action.ShowFinal || action.Hits.Count == 0 ? "Yes" : "-");
+
+        ImGui.TableNextColumn();
+        var merge = action.Merge;
+        if (Theme.Toggle("##merge", ref merge))
+        {
+            action.Merge = merge;
+            MultiHit.Changed();
+        }
+
+        if (ImGui.IsItemHovered())
+            Theme.Tooltip("Add the hits up into one number that stays in one place and takes each hit's colour as it lands. " +
+                          "The total, when shown, then replaces it with the full damage.");
 
         ImGui.TableNextColumn();
         var interrupt = action.Interruptible;

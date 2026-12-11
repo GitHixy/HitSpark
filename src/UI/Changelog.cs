@@ -28,6 +28,19 @@ public static class Changelog
 {
     public static readonly Release[] Releases =
     [
+        new("0.8.0", "Hear your crits",
+        [
+            new(NoteKind.Added, "Sounds (new Settings page): pick your own WAV or MP3 file for any category of your combat text, "
+                                + "like crits, direct hits, crit heals or positionals you land or miss. Each has its own volume, "
+                                + "they can follow the game's volume, and a minimum gap stops area attacks from spamming them. "
+                                + "Group them in profiles and pick the profile each preset plays with the speaker button in Presets."),
+            new(NoteKind.Added, "A preset for each job (Presets, By job): HitSpark switches when you change job. "
+                                + "A preset set for the content you're in still wins."),
+            new(NoteKind.Added, "Positionals can colour the damage number instead of adding \"Rear\" / \"Flank\" text, or both "
+                                + "(Settings, General, Positionals). The colour is the one of the \"Positionals landed\" or \"missed\" style."),
+            new(NoteKind.Added, "Multi-hit: turn on Merge for an action and its hits add up into one number in one place, changing "
+                                + "colour with each hit, until the total replaces it. \"Uniform colour\" keeps every hit in its style's colour."),
+        ]),
         new("0.7.0", "Yours and theirs",
         [
             new(NoteKind.Added, "Buffs and debuffs on you and on others now have separate styles: \"Buffs gained (others)\", "

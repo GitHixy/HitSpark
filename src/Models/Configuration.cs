@@ -40,6 +40,11 @@ public class Configuration
     /// <summary>Preset id per kind of content. A missing kind uses <see cref="ActivePresetId"/>.</summary>
     public Dictionary<ContentKind, string> ContentPresets { get; set; } = new();
 
+    /// <summary>Switch to the preset set for your job. A preset set for the content you're in still wins.</summary>
+    public bool JobPresetsEnabled { get; set; }
+    /// <summary>Preset id per job (ClassJob row; a base class counts as its job).</summary>
+    public Dictionary<uint, string> JobPresets { get; set; } = new();
+
     // Global look
     /// <summary>Multiplies every size and distance, on top of the preset.</summary>
     public float GlobalScale { get; set; } = 1f;
@@ -82,6 +87,56 @@ public class Configuration
     /// <summary>Split configured actions' damage into several hits.</summary>
     public bool MultiHitEnabled { get; set; } = true;
     public List<MultiHitGroup> MultiHitGroups { get; set; } = new();
+    /// <summary>Split hits keep the style's colour (damage type or fixed) instead of the colours set in the groups.</summary>
+    public bool MultiHitUniformColor { get; set; }
+
+    // Positionals
+    /// <summary>Whether a positional shows as its own text, as a colour on the damage number, or both.</summary>
+    public PositionalDisplay PositionalDisplay { get; set; } = PositionalDisplay.Text;
+
+    // Sounds
+    public bool SoundsEnabled { get; set; } = true;
+    /// <summary>Volume of every HitSpark sound, 0 to 1.</summary>
+    public float SoundVolume { get; set; } = 0.8f;
+    /// <summary>Scale with the game's master and sound effects volume, and stay silent when either is muted.</summary>
+    public bool SoundFollowGameVolume { get; set; } = true;
+    /// <summary>List every category on the Sounds page, not only the ones that usually get a sound.</summary>
+    public bool SoundShowAllCategories { get; set; }
+    /// <summary>Shortest gap between two sounds, so an AoE crit on ten enemies plays once.</summary>
+    public int SoundMinIntervalMs { get; set; } = 120;
+    /// <summary>Sound profiles. The one with <see cref="SoundProfile.DefaultId"/> always exists.</summary>
+    public List<SoundProfile> SoundProfiles { get; set; } = new();
+    /// <summary>Sound profile id per preset id. A preset without one uses the default profile.</summary>
+    public Dictionary<string, string> PresetSoundProfiles { get; set; } = new();
+
+    /// <summary>Sounds of 0.8.0 test builds, before profiles: read once into the default profile, never written.</summary>
+    public Dictionary<Category, SoundCue>? Sounds { get; set; }
+    public bool ShouldSerializeSounds() => false;
+
+    /// <summary>Makes sure the default sound profile exists. Returns true when something changed.</summary>
+    public bool EnsureSoundProfiles()
+    {
+        SoundProfiles ??= new();
+        PresetSoundProfiles ??= new();
+
+        var changed = false;
+        if (!SoundProfiles.Exists(p => p.IsDefault))
+        {
+            SoundProfiles.Insert(0, new SoundProfile { Id = SoundProfile.DefaultId, Name = "Default" });
+            changed = true;
+        }
+
+        if (Sounds is { Count: > 0 })
+        {
+            var target = SoundProfiles.Find(p => p.IsDefault)!;
+            foreach (var (category, cue) in Sounds)
+                target.Sounds.TryAdd(category, cue);
+            changed = true;
+        }
+
+        Sounds = null;
+        return changed;
+    }
 
     // Diagnostics
     /// <summary>Write every captured event to the Diagnostics log.</summary>

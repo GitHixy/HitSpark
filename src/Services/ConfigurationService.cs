@@ -56,6 +56,8 @@ public class ConfigurationService : IDisposable
                     config.UserPresets ??= new();
                     config.MultiHitGroups ??= new();
                     config.ContentPresets ??= new();
+                    config.JobPresets ??= new();
+                    config.EnsureSoundProfiles();
                     Plugin.Log.Debug("Configuration loaded from {ConfigPath}", configFilePath);
                     return config;
                 }
@@ -68,7 +70,9 @@ public class ConfigurationService : IDisposable
 
         Plugin.Log.Info("Creating new configuration");
         IsNewConfiguration = true;
-        return new Configuration();
+        var fresh = new Configuration();
+        fresh.EnsureSoundProfiles();
+        return fresh;
     }
 
     public void Dispose()

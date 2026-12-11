@@ -194,11 +194,62 @@ public sealed unsafe class FlyRenderer
             ref var r = ref delayed[i];
             if (r.InterruptAction == 0 || r.InterruptAction == lastPlayerAction)
                 Spawn(r, ctx);
+            else if (r.MergeKey != 0)
+                ReleaseMerged(r.MergeKey, ctx.Now);
         }
 
         for (var i = kept; i < delayedCount; i++)
             delayed[i] = default;
         delayedCount = kept;
+    }
+
+    /// <summary>An interrupted merged split stops holding its number still, so it plays out now.</summary>
+    private void ReleaseMerged(ulong mergeKey, double now)
+    {
+        for (var i = 0; i < pool.Length; i++)
+        {
+            ref var live = ref pool[i];
+            if (live.Active && live.MergeKey == mergeKey && live.ReleaseTime > now)
+                live.ReleaseTime = now;
+        }
+    }
+
+    /// <summary>Folds a hit of a merged split into its live number. False when there is none (yet).</summary>
+    private bool MergeInto(in SpawnRequest r, double now)
+    {
+        for (var i = 0; i < pool.Length; i++)
+        {
+            ref var live = ref pool[i];
+            if (!live.Active || live.MergeKey != r.MergeKey) continue;
+
+            live.Value = r.MergeFinal ? r.Value : live.Value + r.Value;
+            live.Hits++;
+            live.LastHit = now;
+            live.PunchStart = now;
+            live.ReleaseTime = Math.Max(live.ReleaseTime, now + r.MergeHold + MergeTail);
+            live.ColorOverride = ColorFor(r);
+            if (!string.Equals(live.Name, r.Name, StringComparison.Ordinal))
+            {
+                live.Name = TextCasing.Apply(r.Name, live.Style.Case);
+                live.NameFallback = NeedsFallback(live.Style.CaptionFont, live.Name);
+                ComposeText(ref live);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>How long a merged number holds after its last hit before it plays out.</summary>
+    private const float MergeTail = 0.15f;
+
+    private static Vector4 ColorFor(in SpawnRequest r)
+    {
+        if (r.FillColor.W > 0f) return r.FillColor;
+        return (r.Color & 0xFF) == 0
+            ? default
+            : ColorAssist.Apply(new Vector4((r.Color >> 24) & 0xFF, (r.Color >> 16) & 0xFF, (r.Color >> 8) & 0xFF, r.Color & 0xFF) / 255f);
     }
 
     private void Spawn(in SpawnRequest r, in RenderContext ctx)
@@ -208,6 +259,9 @@ public sealed unsafe class FlyRenderer
 
         var style = preset[r.Category];
         var now = ctx.Now;
+
+        if (r.MergeKey != 0 && MergeInto(r, now))
+            return;
 
         // Aggregation: fold into a live instance of the same key if it is still accepting hits.
         var key = (style.AggregateKey == AggregateKey.Target ? r.AggregateTargetKey : r.AggregateActionKey) ^ (ulong)r.Involvement << 48;
@@ -264,9 +318,12 @@ public sealed unsafe class FlyRenderer
         inst.IconId = r.IconId;
         inst.DamageKind = r.DamageKind;
         inst.SizeScale = r.SizeScale > 0f ? r.SizeScale : 1f;
-        inst.ColorOverride = (r.Color & 0xFF) == 0
-            ? default
-            : ColorAssist.Apply(new Vector4((r.Color >> 24) & 0xFF, (r.Color >> 16) & 0xFF, (r.Color >> 8) & 0xFF, r.Color & 0xFF) / 255f);
+        inst.ColorOverride = ColorFor(r);
+        if (r.MergeKey != 0)
+        {
+            inst.MergeKey = r.MergeKey;
+            inst.ReleaseTime = now + r.MergeHold + MergeTail;
+        }
         inst.WordFallback = NeedsFallback(style.Font, r.Word) || NeedsFallback(style.Font, r.Unit);
         inst.NameFallback = NeedsFallback(style.CaptionFont, r.Name);
 
@@ -444,7 +501,7 @@ public sealed unsafe class FlyRenderer
 
         // Aggregated numbers freeze just after their pop while hits keep landing, then play out.
         var motionAge = age;
-        if (s.Aggregate)
+        if (s.Aggregate || inst.MergeKey != 0)
         {
             if (now < inst.ReleaseTime)
             {

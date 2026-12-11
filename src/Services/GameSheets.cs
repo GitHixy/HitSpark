@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Game;
 using Lumina.Excel.Sheets;
 using Action = Lumina.Excel.Sheets.Action;
@@ -15,6 +16,96 @@ public static class GameSheets
     public readonly record struct Entry(string Name, uint Icon, bool Detrimental = false);
 
     private static readonly Entry Missing = new(string.Empty, 0);
+
+    /// <summary>A job you can set presets and sounds for.</summary>
+    public readonly record struct Job(uint Id, string Abbreviation, string Name)
+    {
+        /// <summary>The job's framed icon.</summary>
+        public uint Icon => 62100 + Id;
+    }
+
+    private static Job[]? jobs;
+
+    /// <summary>
+    /// Every job, crafters and gatherers included, in the game's own order. Base classes are left
+    /// out: they count as their job (see <see cref="JobKey"/>).
+    /// </summary>
+    public static Job[] Jobs()
+    {
+        if (jobs is not null) return jobs;
+        try
+        {
+            jobs = Plugin.DataManager.GetExcelSheet<ClassJob>()
+                .Where(IsJob)
+                .OrderBy(r => r.UIPriority)
+                .Select(r => new Job(r.RowId, r.Abbreviation.ExtractText(), Capitalize(r.Name.ExtractText())))
+                .ToArray();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "ClassJob sheet unreadable; no job list");
+            jobs = [];
+        }
+
+        return jobs;
+    }
+
+    /// <summary>The job a class or job counts as: a base class (Gladiator) counts as its job (Paladin).</summary>
+    public static uint JobKey(uint classJobId)
+    {
+        if (classJobId == 0) return 0;
+        if (jobKeys.TryGetValue(classJobId, out var key)) return key;
+        key = FindJobKey(classJobId);
+        jobKeys[classJobId] = key;
+        return key;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<uint, uint> jobKeys = new();
+
+    private static uint FindJobKey(uint classJobId)
+    {
+        try
+        {
+            var sheet = Plugin.DataManager.GetExcelSheet<ClassJob>();
+            if (!sheet.TryGetRow(classJobId, out var row)) return classJobId;
+            if (IsJob(row)) return classJobId;
+
+            foreach (var job in sheet)
+            {
+                if (job.RowId != classJobId && job.JobIndex > 0 && job.ClassJobParent.RowId == classJobId)
+                    return job.RowId;
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "ClassJob {Id} lookup failed", classJobId);
+        }
+
+        return classJobId;
+    }
+
+    /// <summary>
+    /// A real job: a combat job, or a crafter or gatherer. The sheet ends with empty reserved
+    /// rows (no name, no category) whose DoH/DoL index reads 0 like a carpenter's, so the name
+    /// and category are checked too.
+    /// </summary>
+    private static bool IsJob(ClassJob row)
+        => row.RowId != 0
+           && row.ClassJobCategory.RowId != 0
+           && !row.Abbreviation.IsEmpty
+           && (row.JobIndex > 0 || row.DohDolJobIndex >= 0);
+
+    /// <summary>Abbreviation of a job, like "PLD"; empty when unknown.</summary>
+    public static string JobAbbreviation(uint id)
+    {
+        foreach (var job in Jobs())
+            if (job.Id == id) return job.Abbreviation;
+        return string.Empty;
+    }
+
+    /// <summary>English job names come in lower case ("paladin").</summary>
+    private static string Capitalize(string name)
+        => name.Length > 0 && char.IsLower(name[0]) ? char.ToUpperInvariant(name[0]) + name[1..] : name;
 
     public static Entry Action(uint id)
     {

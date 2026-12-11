@@ -25,6 +25,8 @@ public sealed class MultiHitService
     private Dictionary<string, MultiHitAction> byName = new(StringComparer.Ordinal);
     private readonly Dictionary<uint, string> nameCache = new();
 
+    private ulong nextMergeKey;
+
     private bool? multiHitLoaded;
     private DateTime loadedCheckedAt;
 
@@ -113,31 +115,45 @@ public sealed class MultiHitService
 
         var name = string.IsNullOrWhiteSpace(rule.CustomName) ? request.Name : rule.CustomName;
         var interrupt = rule.Interruptible ? actionId : 0;
+        var uniform = Config.MultiHitUniformColor;
+        var showFinal = rule.ShowFinal || rule.Hits.Count == 0;
+
         var lastFrames = 0;
+        foreach (var hit in rule.Hits)
+            lastFrames = Math.Max(lastFrames, hit.Frames);
+        var finalDelay = (lastFrames + Math.Max(rule.Final.Frames, 0)) / 30f;
+        var end = showFinal ? finalDelay : lastFrames / 30f;
+
+        // Merged hits share a key; the renderer folds them into one number.
+        var mergeKey = rule.Merge ? ++nextMergeKey : 0UL;
 
         for (var i = 0; i < rule.Hits.Count; i++)
         {
             var hit = rule.Hits[i];
-            lastFrames = Math.Max(lastFrames, hit.Frames);
 
             var r = request;
             r.Value = (long)(request.Value * (Math.Clamp(hit.Percent, 0, 100) / 100.0));
             r.Name = rule.ShowHitNumber ? (name is null ? $"Hit #{i + 1}" : $"{name} #{i + 1}") : name;
             r.Delay = hit.Seconds;
-            r.Color = hit.Color;
+            r.Color = uniform ? 0 : hit.Color;
             r.Separate = true;
             r.InterruptAction = interrupt;
+            r.MergeKey = mergeKey;
+            r.MergeHold = Math.Max(0f, end - hit.Seconds);
             renderer.Enqueue(r);
         }
 
-        if (rule.ShowFinal || rule.Hits.Count == 0)
+        if (showFinal)
         {
             var r = request;
             r.Name = name;
-            r.Delay = (lastFrames + Math.Max(rule.Final.Frames, 0)) / 30f;
-            r.Color = rule.Final.Color;
+            r.Delay = finalDelay;
+            r.Color = uniform ? 0 : rule.Final.Color;
             r.Separate = true;
             r.InterruptAction = interrupt;
+            r.MergeKey = mergeKey;
+            r.MergeFinal = true;
+            r.MergeHold = 0f;
             renderer.Enqueue(r);
         }
 
@@ -239,6 +255,16 @@ public sealed class MultiHitService
         var actions = 0;
         foreach (var group in groups)
         {
+            // MultiHit has no "merge" setting: keep the one chosen here when a group is imported again.
+            var merged = Config.MultiHitGroups
+                .Where(g => g.Name.Equals(group.Name, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(g => g.Actions)
+                .Where(a => a.Merge)
+                .Select(a => a.ActionId)
+                .ToHashSet();
+            foreach (var action in group.Actions)
+                action.Merge = merged.Contains(action.ActionId);
+
             Config.MultiHitGroups.RemoveAll(g => g.Name.Equals(group.Name, StringComparison.OrdinalIgnoreCase));
             Config.MultiHitGroups.Add(group);
             actions += group.Actions.Count;

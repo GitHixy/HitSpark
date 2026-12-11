@@ -70,7 +70,13 @@ Numbers from actions that don't involve you — a party member hitting the boss,
 
 ### Positionals
 
-For Monk, Dragoon, Ninja, Samurai, Reaper and Viper, a small **Rear** or **Flank** pops up above your damage when a positional lands, and **Rear missed** or **Flank missed** when it doesn't. HitSpark works this out from where you stand relative to the way the target faces when the action resolves (True North always counts). Restyle or hide them under **Positionals landed** and **Positionals missed** in the preset editor.
+For Monk, Dragoon, Ninja, Samurai, Reaper and Viper, a small **Rear** or **Flank** pops up above your damage when a positional lands, and **Rear missed** or **Flank missed** when it doesn't. HitSpark works this out from where you stand relative to the way the target faces when the action resolves (True North always counts). Restyle or hide them under **Positionals landed** and **Positionals missed** in the preset editor. For less clutter, set **Positionals** (**Settings → General → Behaviour**) to **Colour**: no extra text, the damage number itself takes the positional's colour. **Both** shows the coloured number and the text.
+
+### Sounds
+
+**Settings → Sounds** plays your own WAV or MP3 files when your combat text appears: a sound for your crits, direct hits, crit heals, positionals you land or miss and critical damage taken, and with **Show all categories** for any other kind of text. Only your own events play sounds, never other players'. Each sound has its own volume on top of a global one, sounds can follow the game's master and sound effects volume (and stay silent when the game is muted), and a minimum gap keeps an area crit on ten enemies from playing ten times. When a positional has a sound, it plays instead of the hit's own.
+
+Sounds live in **profiles**: make one for raids, one for your healer, a quiet one, and pick the profile each preset plays with the speaker button in the preset list (a preset with none plays **Default**). Since presets can switch by content and by job, the sounds follow them.
 
 ### Below the game's UI
 
@@ -79,6 +85,8 @@ Turn on **Below game UI** (**Settings → General → Behaviour**) and numbers p
 ### Multi-hit *(beta)*
 
 Some actions — especially modded animations — strike several times but the game shows one number. **Multi-hit** splits that number into hits that land with the animation: each with its own delay, share of the damage and, optionally, colour, plus an optional final total. If you use another action before the hits are done, the rest can be dropped.
+
+Turn on **Merge** for an action and its hits add up into a single number that stays in one place, taking each hit's colour as it lands, until the final total replaces it with the full damage. **Uniform colour** ignores the colours set in the groups, so every hit and the total keep their style's colour (by damage type or a fixed colour).
 
 It uses the action groups of the [MultiHit](https://github.com/Bluefissure/MultiHit) plugin, so the groups people already share work as they are. Import them in **Settings → Multi-hit** from MultiHit's own settings, from an exported `.json` file, or from the clipboard, then switch each group or action on and off. Only damage from your own actions is split.
 
@@ -98,6 +106,10 @@ Copy a style and paste it onto one category or a whole group to build a preset q
 ### A preset for each kind of content
 
 Turn on **Switch by content** (**Settings → Presets → By content**) to pick a different preset for dungeons, trials, raids, deep dungeons, field operations (Eureka, Bozja, the Occult Crescent), PvP, other duties and the overworld. HitSpark switches on its own as you enter and leave them; anything without its own preset uses the one you set for everywhere else.
+
+### A preset for each job
+
+Turn on **Switch by job** (**Settings → Presets → By job**) to give each job its own preset; HitSpark switches when you change job, and a base class uses its job's preset. When the content you're in has its own preset, that one wins.
 
 ### Share presets
 
@@ -144,10 +156,11 @@ Settings are grouped into sections down the left of the window. A status light a
 
 | Section | What's in it |
 | --- | --- |
-| **Presets** | Preview, choose, duplicate, rename, delete, export and import presets, and pick a preset for each kind of content |
+| **Presets** | Preview, choose, duplicate, rename, delete, export and import presets, and pick a preset for each kind of content and each job |
 | **Style editor** | Every category of your own presets, with a live preview |
-| **General** | Global size and opacity, reduced motion, other players' numbers, the limit on numbers on screen, native mode, test mode |
-| **Multi-hit** *(beta)* | Import MultiHit action groups and switch groups and actions on or off |
+| **General** | Global size and opacity, reduced motion, other players' numbers, the limit on numbers on screen, how positionals show, native mode, test mode |
+| **Sounds** | Sound profiles with your own files for each category of your combat text, with volume and anti-spam settings |
+| **Multi-hit** *(beta)* | Import MultiHit action groups, switch groups and actions on or off, and merge an action's hits into one number |
 | **Diagnostics** | Status and counters, an event recorder, the live log, Copy report, and buttons to report a bug or suggest a feature |
 | **About** | Version, release notes, shortcuts and credits |
 
@@ -155,7 +168,7 @@ Settings are grouped into sections down the left of the window. A status light a
 
 ## Your data
 
-Settings, your presets and your multi-hit groups are stored in your Dalamud configuration folder, in `pluginConfigs/HitSpark/config.json`. HitSpark reads MultiHit's settings file (`pluginConfigs/MultiHit.json`) only when you press **From MultiHit settings**, and never changes it. HitSpark makes no network requests; nothing about you, your character or your combat leaves your PC. Preset codes contain only style settings, and only go where you paste them.
+Settings, your presets, your multi-hit groups and the paths of your sound files are stored in your Dalamud configuration folder, in `pluginConfigs/HitSpark/config.json`. HitSpark reads MultiHit's settings file (`pluginConfigs/MultiHit.json`) only when you press **From MultiHit settings**, and never changes it. HitSpark makes no network requests; nothing about you, your character or your combat leaves your PC. Preset codes contain only style settings, and only go where you paste them. Sound files are read from where you picked them and never copied or sent anywhere.
 
 ---
 
@@ -240,6 +253,7 @@ The **Custom** font option lets you pick any game, Dalamud or installed Windows 
 
 - The [Dalamud](https://github.com/goatcorp/Dalamud) team, for the plugin framework.
 - The [FFXIVClientStructs](https://github.com/aers/FFXIVClientStructs) contributors, for mapping the game's screen log, status and object structures.
+- [NAudio](https://github.com/naudio/NAudio) (MIT), which plays your sound files.
 - The authors of [CBT](https://github.com/cultbaus/CBT), [DamageInfoPlugin](https://github.com/perchbirdd/DamageInfoPlugin), [MultiHit](https://github.com/Bluefissure/MultiHit) and [FlyTextFilter](https://github.com/Aireil/FlyTextFilter), whose work showed how the game's combat text flows. HitSpark was written from scratch and contains no code from them.
 - The designers of the fonts above, for sharing them under the Open Font License.
 - The FFXIV plugin community, for the help and the example.

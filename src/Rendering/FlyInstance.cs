@@ -71,12 +71,14 @@ public struct FlyInstance
     public DamageKind DamageKind;
     /// <summary>Size multiplier for other players' numbers; 1 for your own.</summary>
     public float SizeScale;
-    /// <summary>Fill colour override from a multi-hit split; W is 0 when unused.</summary>
+    /// <summary>Fill colour override (a multi-hit split or a positional); W is 0 when unused.</summary>
     public Vector4 ColorOverride;
 
     // Aggregation
     public ulong AggregateKey;
     public int Hits;
+    /// <summary>Merged multi-hit split this number belongs to; 0 when none.</summary>
+    public ulong MergeKey;
 
     // Effects
     public GhostTrail Ghosts;

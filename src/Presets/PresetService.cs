@@ -12,8 +12,17 @@ namespace HitSpark.Presets;
 /// of it for the renderer. Editing a user preset calls <see cref="MarkDirty"/>, which recompiles
 /// on the next frame so changes show up live.
 /// The active preset is the one set for the content you're in when content presets are on and
-/// one is set for it, otherwise the default (<see cref="Configuration.ActivePresetId"/>).
+/// one is set for it, else the one set for your job when job presets are on, otherwise the
+/// default (<see cref="Configuration.ActivePresetId"/>).
 /// </summary>
+/// <summary>Why the active preset is the one in use.</summary>
+public enum PresetSource
+{
+    Default,
+    Content,
+    Job,
+}
+
 public sealed class PresetService
 {
     private readonly ConfigurationService configService;
@@ -25,8 +34,17 @@ public sealed class PresetService
     /// <summary>The kind of content you're in, refreshed every frame.</summary>
     public ContentKind Content { get; private set; } = ContentKind.Overworld;
 
+    /// <summary>Your job (a base class counts as its job), refreshed every frame; 0 when unknown.</summary>
+    public uint Job { get; private set; }
+
+    /// <summary>Where <see cref="Active"/> comes from.</summary>
+    public PresetSource Source { get; private set; }
+
     /// <summary>True when <see cref="Active"/> comes from the preset set for <see cref="Content"/>.</summary>
-    public bool ActiveFromContent { get; private set; }
+    public bool ActiveFromContent => Source == PresetSource.Content;
+
+    /// <summary>True when <see cref="Active"/> comes from the preset set for <see cref="Job"/>.</summary>
+    public bool ActiveFromJob => Source == PresetSource.Job;
 
     /// <summary>The preset used wherever no content preset applies.</summary>
     public Preset Default => Find(Config.ActivePresetId) ?? BuiltInPresets.All.First(p => p.Id == BuiltInPresets.DefaultId);
@@ -60,10 +78,19 @@ public sealed class PresetService
     /// </summary>
     public void Activate(Preset preset)
     {
-        if (ActiveFromContent)
-            Config.ContentPresets[Content] = preset.Id;
-        else
-            Config.ActivePresetId = preset.Id;
+        switch (Source)
+        {
+            case PresetSource.Content:
+                Config.ContentPresets[Content] = preset.Id;
+                break;
+            case PresetSource.Job:
+                Config.JobPresets[Job] = preset.Id;
+                break;
+            default:
+                Config.ActivePresetId = preset.Id;
+                break;
+        }
+
         Commit();
     }
 
@@ -91,6 +118,26 @@ public sealed class PresetService
     public void SetContentPresetsEnabled(bool enabled)
     {
         Config.ContentPresetsEnabled = enabled;
+        Commit();
+    }
+
+    /// <summary>The preset set for a job, or null when it uses the default.</summary>
+    public Preset? JobPreset(uint job)
+        => Config.JobPresets.TryGetValue(job, out var id) ? Find(id) : null;
+
+    /// <summary>Sets the preset for a job; null makes it use the default again.</summary>
+    public void SetJobPreset(uint job, Preset? preset)
+    {
+        if (preset is null)
+            Config.JobPresets.Remove(job);
+        else
+            Config.JobPresets[job] = preset.Id;
+        Commit();
+    }
+
+    public void SetJobPresetsEnabled(bool enabled)
+    {
+        Config.JobPresetsEnabled = enabled;
         Commit();
     }
 
@@ -131,6 +178,9 @@ public sealed class PresetService
             Config.ActivePresetId = BuiltInPresets.DefaultId;
         foreach (var kind in Config.ContentPresets.Where(r => r.Value == preset.Id).Select(r => r.Key).ToList())
             Config.ContentPresets.Remove(kind);
+        foreach (var job in Config.JobPresets.Where(r => r.Value == preset.Id).Select(r => r.Key).ToList())
+            Config.JobPresets.Remove(job);
+        Config.PresetSoundProfiles.Remove(preset.Id);
         Commit();
     }
 
@@ -153,14 +203,21 @@ public sealed class PresetService
         if (Plugin.ClientState.IsLoggedIn)
         {
             var content = ContentDetector.Current();
-            if (content != Content)
+            var job = GameSheets.JobKey(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
+
+            // Between zones the player can briefly read as no job: keep the last one.
+            if (job == 0) job = Job;
+
+            if (content != Content || job != Job)
             {
+                var why = content != Content ? $"entered {ContentKindInfo.Name(content)}" : $"switched to {GameSheets.JobAbbreviation(job)}";
                 Content = content;
+                Job = job;
                 var before = Active;
                 Resolve();
                 if (Active != before)
                 {
-                    Plugin.Log.Info("Entered {Content}: using preset {Name}", ContentKindInfo.Name(content), Active.Name);
+                    Plugin.Log.Info("{Why}: using preset {Name}", why, Active.Name);
                     dirty = true;
                 }
             }
@@ -170,11 +227,24 @@ public sealed class PresetService
         Recompile();
     }
 
+    /// <summary>The preset for the content you're in wins, then your job's, then the default.</summary>
     private void Resolve()
     {
-        var forContent = Config.ContentPresetsEnabled ? ContentPreset(Content) : null;
-        ActiveFromContent = forContent is not null;
-        Active = forContent ?? Default;
+        if (Config.ContentPresetsEnabled && ContentPreset(Content) is { } forContent)
+        {
+            Source = PresetSource.Content;
+            Active = forContent;
+        }
+        else if (Config.JobPresetsEnabled && Job != 0 && JobPreset(Job) is { } forJob)
+        {
+            Source = PresetSource.Job;
+            Active = forJob;
+        }
+        else
+        {
+            Source = PresetSource.Default;
+            Active = Default;
+        }
     }
 
     private void Recompile()

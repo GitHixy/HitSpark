@@ -32,6 +32,12 @@ public class MultiHitAction
     /// <summary>Show the full amount once more after the last hit.</summary>
     public bool ShowFinal { get; set; }
 
+    /// <summary>
+    /// The hits add up into one number in one place, taking each hit's colour as it lands; the
+    /// final hit (when shown) then sets it to the real total.
+    /// </summary>
+    public bool Merge { get; set; }
+
     /// <summary>Shown instead of the action name when set.</summary>
     public string? CustomName { get; set; }
 

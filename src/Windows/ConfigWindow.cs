@@ -7,6 +7,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.FontIdentifier;
 using Dalamud.Interface.ImGuiFontChooserDialog;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility.Raii;
 using HitSpark.Models;
 using HitSpark.Presets;
@@ -60,6 +61,7 @@ public partial class ConfigWindow : Window
         (FontAwesomeIcon.LayerGroup, "Presets", "Pick a look, or share and import one"),
         (FontAwesomeIcon.PaintBrush, "Style editor", "Tune every category of combat text"),
         (FontAwesomeIcon.SlidersH, "General", "Size, opacity, motion and limits"),
+        (FontAwesomeIcon.VolumeUp, "Sounds", "Play your own sounds on crits, positionals and more"),
         (FontAwesomeIcon.Stream, "Multi-hit", "Beta · Split damage into hits that follow the animation"),
         (FontAwesomeIcon.Bug, "Diagnostics", "Status, event recorder and bug reports"),
         (FontAwesomeIcon.InfoCircle, "About", "Version, links and credits"),
@@ -108,9 +110,10 @@ public partial class ConfigWindow : Window
                         case 0: DrawPresets(); break;
                         case 1: DrawEditor(); break;
                         case 2: DrawGeneral(); break;
-                        case 3: DrawMultiHit(); break;
-                        case 4: DrawDiagnostics(); break;
-                        case 5: DrawAbout(); break;
+                        case 3: DrawSounds(); break;
+                        case 4: DrawMultiHit(); break;
+                        case 5: DrawDiagnostics(); break;
+                        case 6: DrawAbout(); break;
                     }
 
                     ImGui.Dummy(new Vector2(0, 8));
@@ -277,6 +280,11 @@ public partial class ConfigWindow : Window
             ImGui.SameLine(0, 8);
             ImGui.TextColored(Theme.TextFaint, $"(set for {ContentKindInfo.Name(Presets.Content)})");
         }
+        else if (Presets.ActiveFromJob)
+        {
+            ImGui.SameLine(0, 8);
+            ImGui.TextColored(Theme.TextFaint, $"(set for {GameSheets.JobAbbreviation(Presets.Job)})");
+        }
 
         ImGui.Dummy(new Vector2(0, 6));
         Theme.SectionHeader("Library", FontAwesomeIcon.LayerGroup);
@@ -286,6 +294,9 @@ public partial class ConfigWindow : Window
 
         ImGui.Dummy(new Vector2(0, 10));
         DrawContentPresets();
+
+        ImGui.Dummy(new Vector2(0, 10));
+        DrawJobPresets();
 
         ImGui.Dummy(new Vector2(0, 10));
         Theme.SectionHeader("Share", FontAwesomeIcon.ShareAlt);
@@ -334,7 +345,7 @@ public partial class ConfigWindow : Window
         const float h = 58f;
 
         ImGui.PushID(preset.Id);
-        if (ImGui.InvisibleButton("##row", new Vector2(Math.Max(w - 330f, 40f), h)))
+        if (ImGui.InvisibleButton("##row", new Vector2(Math.Max(w - 364f, 40f), h)))
             selectedPresetId = preset.Id;
         var hovered = ImGui.IsItemHovered();
 
@@ -355,10 +366,10 @@ public partial class ConfigWindow : Window
             DrawInlineBadge(dl, new Vector2(badgeX, p.Y + 9), $"FROM {preset.BasedOn.ToUpperInvariant()}", Theme.TextMuted);
 
         var description = preset.Description.Length > 0 ? preset.Description : "Your own preset.";
-        Theme.ClipText(dl, p + new Vector2(14, 31), w - 350f, description, Theme.U32(Theme.TextMuted));
+        Theme.ClipText(dl, p + new Vector2(14, 31), w - 384f, description, Theme.U32(Theme.TextMuted));
 
         // Actions, right-aligned.
-        ImGui.SetCursorScreenPos(new Vector2(p.X + w - 322f, p.Y + (h - 28f) * 0.5f));
+        ImGui.SetCursorScreenPos(new Vector2(p.X + w - 356f, p.Y + (h - 28f) * 0.5f));
         if (!isActive)
         {
             if (Theme.PrimaryButton("Use", new Vector2(56, 28)))
@@ -372,11 +383,19 @@ public partial class ConfigWindow : Window
                 Theme.Tooltip($"Uses it for {ContentKindInfo.Name(Presets.Content)}, where you are now. " +
                               $"Everywhere else keeps {Presets.Default.Name}.");
             }
+            else if (Presets.ActiveFromJob && ImGui.IsItemHovered())
+            {
+                Theme.Tooltip($"Uses it for {GameSheets.JobAbbreviation(Presets.Job)}, your current job. " +
+                              $"Other jobs keep their own preset or {Presets.Default.Name}.");
+            }
         }
         else
         {
             ImGui.Dummy(new Vector2(56, 28));
         }
+
+        ImGui.SameLine(0, 6);
+        DrawPresetSoundButton(preset);
 
         ImGui.SameLine(0, 6);
         if (Theme.GhostButton("Duplicate", new Vector2(80, 28)))
@@ -482,6 +501,92 @@ public partial class ConfigWindow : Window
                 ImGui.TextColored(Theme.Gold, "You are here");
             }
         }
+    }
+
+    private void DrawJobPresets()
+    {
+        Theme.SectionHeader("By job", FontAwesomeIcon.UserShield);
+
+        var enabled = Config.JobPresetsEnabled;
+        Row("Switch by job");
+        if (Theme.Toggle("##jobPresets", ref enabled))
+            Presets.SetJobPresetsEnabled(enabled);
+
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("Uses a different preset for each job, switching on its own when you change job. " +
+                         "A base class counts as its job. When the content you're in has its own preset (By content), that one wins.");
+
+        if (!enabled) return;
+
+        var presets = Presets.All.ToList();
+        ImGui.TextColored(Theme.TextFaint, $"Jobs without their own preset use {Presets.Default.Name}. Each preset brings its sound profile along.");
+
+        foreach (var job in GameSheets.Jobs())
+        {
+            var own = Presets.JobPreset(job.Id);
+            JobRow(job);
+            ImGui.SetNextItemWidth(ControlWidth);
+            using (var combo = ImRaii.Combo($"##job{job.Id}", own?.Name ?? "Same as everywhere else"))
+            {
+                if (combo)
+                {
+                    if (ImGui.Selectable("Same as everywhere else", own is null))
+                        Presets.SetJobPreset(job.Id, null);
+
+                    foreach (var preset in presets)
+                    {
+                        if (ImGui.Selectable(preset.Name, preset == own))
+                            Presets.SetJobPreset(job.Id, preset);
+                    }
+                }
+            }
+
+            CurrentJobBadge(job.Id);
+        }
+    }
+
+    /// <summary>A row label with the job's icon and name, lined up with <see cref="Row"/>.</summary>
+    private static void JobRow(GameSheets.Job job)
+    {
+        var h = ImGui.GetFrameHeight();
+        var wrap = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(job.Icon)).GetWrapOrEmpty();
+        ImGui.Image(wrap.Handle, new Vector2(h, h));
+        ImGui.SameLine(0, 6);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Theme.TextMuted, job.Name);
+        ImGui.SameLine(LabelWidth);
+    }
+
+    private void CurrentJobBadge(uint job)
+    {
+        if (job != Presets.Job) return;
+        ImGui.SameLine(0, 10);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Theme.Gold, "Current job");
+    }
+
+    /// <summary>The speaker button on a preset's row: which sound profile the preset plays.</summary>
+    private void DrawPresetSoundButton(Preset preset)
+    {
+        var linked = plugin.Sounds.ProfileFor(preset.Id);
+        var tint = linked.IsDefault ? (Vector4?)null : Theme.Gold;
+        if (Theme.IconButton("##sound", FontAwesomeIcon.VolumeUp, $"Sound profile: {linked.Name}", tint, false, 28f))
+            ImGui.OpenPopup("##soundProfileMenu");
+
+        using var popup = ImRaii.Popup("##soundProfileMenu");
+        if (!popup) return;
+
+        ImGui.TextColored(Theme.TextMuted, $"Sounds for {preset.Name}");
+        ImGui.Separator();
+        foreach (var profile in plugin.Sounds.Profiles)
+        {
+            if (ImGui.Selectable($"{profile.Name}##{profile.Id}", profile == linked))
+                plugin.Sounds.LinkPreset(preset.Id, profile);
+        }
+
+        ImGui.Separator();
+        if (ImGui.Selectable("Edit sound profiles..."))
+            section = Array.FindIndex(Sections, s => s.Label == "Sounds");
     }
 
     private static float DrawInlineBadge(ImDrawListPtr dl, Vector2 at, string label, Vector4 color)
@@ -1274,6 +1379,19 @@ public partial class ConfigWindow : Window
         ImGui.SameLine(0, 8);
         Theme.HelpMarker("Numbers pass under your hotbars, party list, chat and the other game windows instead of covering them. They stay on top of your target's and focus target's bars and your own HP/MP, which you read along with them. Dalamud windows are not affected.");
 
+        var positional = (int)Config.PositionalDisplay;
+        Row("Positionals");
+        if (Theme.SegmentedControl("##positionalDisplay", ref positional, "Text", "Colour", "Both"))
+        {
+            Config.PositionalDisplay = (PositionalDisplay)positional;
+            ConfigService.Save();
+        }
+
+        ImGui.SameLine(0, 8);
+        Theme.HelpMarker("How a rear or flank positional shows up. Text: a separate \"Rear\" / \"Flank\" next to the damage. " +
+                         "Colour: no extra text, the damage number takes the colour of the \"Positionals landed\" or \"Positionals missed\" style. " +
+                         "Both: the coloured number and the text. Turning those styles to Game or Hidden turns positionals off.");
+
         var native = Config.NativeMode;
         Row("Native mode");
         if (Theme.Toggle("##nativeMode", ref native))
@@ -1540,7 +1658,8 @@ public partial class ConfigWindow : Window
         sb.AppendLine($"- Dalamud: {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}");
         sb.AppendLine($"- Game language: {Plugin.ClientState.ClientLanguage}");
         sb.AppendLine($"- Preset: {Presets.Active.Name}{(Presets.Active.IsBuiltIn ? " (built-in)" : string.Empty)}, " +
-                      $"content: {Presets.Content}{(Presets.ActiveFromContent ? " (preset set for it)" : string.Empty)}" +
+                      $"content: {Presets.Content}{(Presets.ActiveFromContent ? " (preset set for it)" : string.Empty)}, " +
+                      $"job: {GameSheets.JobAbbreviation(Presets.Job)}{(Presets.ActiveFromJob ? " (preset set for it)" : string.Empty)}" +
                       $"{(Config.ContentPresetsEnabled ? $", by content: {Config.ContentPresets.Count} set" : string.Empty)}");
         sb.AppendLine($"- Hooks: {(pipeline.HooksActive ? "active" : pipeline.HookFailure ?? "inactive")}, tick hook: {(pipeline.TickHookActive ? "active" : "off")}, effect hook: {(pipeline.EffectHookActive ? "active" : "off")}, breaker: {pipeline.TripReason ?? "ok"}, native mode: {Config.NativeMode}");
         sb.AppendLine($"- Events: captured {pipeline.Captured}, replaced {pipeline.Replaced}, hidden {pipeline.Hidden} (too far {pipeline.TooFar}), native {pipeline.LeftNative}, errors {pipeline.Errors}");
@@ -1548,6 +1667,10 @@ public partial class ConfigWindow : Window
         sb.AppendLine($"- Renderer: spawned {world.Spawned}, live {world.LiveCount}, queued {world.Queued}, peak {world.PeakLive}, dropped {world.Dropped}, " +
                       $"last frame {world.LastFrameMs:0.000} ms, cap {Config.MaxLiveNumbers}");
         sb.AppendLine($"- Game display options: {Capture.GameDisplay.Describe()}");
+        sb.AppendLine($"- Positionals: {Config.PositionalDisplay}; multi-hit splits {plugin.MultiHit.Splits}, uniform colour {Config.MultiHitUniformColor}");
+        sb.AppendLine($"- Sounds: {(Config.SoundsEnabled ? "on" : "off")}, {Config.SoundProfiles.Count} profile(s), playing \"{plugin.Sounds.ActiveProfile().Name}\" " +
+                      $"({plugin.Sounds.ActiveProfile().Sounds.Count(s => s.Value.Enabled && s.Value.FilePath.Length > 0)} set), played {plugin.Sounds.Played}, " +
+                      $"follow game {Config.SoundFollowGameVolume} (game {SoundService.GameSfxVolume():0.00}), device {plugin.Sounds.DeviceError ?? "ok"}");
         sb.AppendLine($"- World: {(Plugin.HiddenReason is { } hidden ? $"hidden ({hidden})" : "visible")}, max distance {Config.MaxDistance:0}, below game UI {Config.BelowGameUi}, frame errors {plugin.FrameErrors}, test mode {plugin.TestMode}");
         sb.AppendLine($"- Generated: {DateTime.Now:yyyy-MM-dd HH:mm}");
         sb.AppendLine();

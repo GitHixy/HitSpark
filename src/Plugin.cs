@@ -54,6 +54,7 @@ public sealed class Plugin : IDalamudPlugin
     public FlyRenderer WorldRenderer { get; }
     public EventPipeline Pipeline { get; }
     public MultiHitService MultiHit { get; }
+    public SoundService Sounds { get; }
     public TestEventSource WorldTest { get; }
 
     // Windows
@@ -85,7 +86,8 @@ public sealed class Plugin : IDalamudPlugin
             WorldTest = new TestEventSource();
 
             MultiHit = new MultiHitService(ConfigService);
-            Pipeline = new EventPipeline(ConfigService, Presets, WorldRenderer, MultiHit);
+            Sounds = new SoundService(ConfigService, Presets);
+            Pipeline = new EventPipeline(ConfigService, Presets, WorldRenderer, MultiHit, Sounds);
 
             ConfigWindow = new ConfigWindow(this);
             ChangelogWindow = new ChangelogWindow(this);
@@ -123,6 +125,7 @@ public sealed class Plugin : IDalamudPlugin
 
             // Hooks go first so the game's own text is back before anything else unloads.
             Pipeline?.Dispose();
+            Sounds?.Dispose();
 
             ConfigWindow?.Dispose();
             ChangelogWindow?.Dispose();
@@ -216,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             Presets.Update();
+            Sounds.Update();
             DrawWorld();
 
             ConfigWindow.Draw();
